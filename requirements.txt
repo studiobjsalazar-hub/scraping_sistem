@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+pydantic
+httpx
+beautifulsoup4
+feedparser
+playwright
+pdfplumber
+pymupdf
+pillow
+pytesseract
+psycopg[binary]
+python-dotenv
+pytest

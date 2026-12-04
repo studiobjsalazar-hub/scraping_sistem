@@ -1,0 +1,201 @@
+{
+  "name": "Radar Licitaciones - FastAPI Orchestrator",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 20
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Schedule Trigger (20m)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/pipeline/poll-feeds",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "2",
+      "name": "Poll Feeds XML/Atom",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/pipeline/process-batch",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\"batch_size\": 5}",
+        "options": {
+          "timeout": 180000
+        }
+      },
+      "id": "3",
+      "name": "Process Pending Batch",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.alerts.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "4",
+      "name": "Has Alerts (CAPTCHA/Review)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.opportunities.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "5",
+      "name": "Has Relevant Opportunities?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 420]
+    },
+    {
+      "parameters": {
+        "jsCode": "const alerts = $input.first().json.alerts || [];\nreturn alerts.map(a => ({ json: { url: a.url, status: a.status, tender_id: a.tender_id } }));"
+      },
+      "id": "6",
+      "name": "Format Exception Alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1160, 180]
+    },
+    {
+      "parameters": {
+        "jsCode": "const opps = $input.first().json.opportunities || [];\nreturn opps.map(o => ({ json: { tender_id: o.tender_id, url: o.url, score: o.relevance_score, cierre: o.extracted_json?.cierre, monto: o.extracted_json?.monto_referencia, items: o.extracted_json?.items, pagina: o.extracted_json?.evidencia_pagina } }));"
+      },
+      "id": "7",
+      "name": "Format Commercial Opportunities",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1160, 400]
+    },
+    {
+      "parameters": {},
+      "id": "8",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [220, 560]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger (20m)": {
+      "main": [
+        [
+          {
+            "node": "Poll Feeds XML/Atom",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Feeds XML/Atom": {
+      "main": [
+        [
+          {
+            "node": "Process Pending Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Pending Batch": {
+      "main": [
+        [
+          {
+            "node": "Has Alerts (CAPTCHA/Review)?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Has Relevant Opportunities?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Alerts (CAPTCHA/Review)?": {
+      "main": [
+        [
+          {
+            "node": "Format Exception Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Has Relevant Opportunities?": {
+      "main": [
+        [
+          {
+            "node": "Format Commercial Opportunities",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  }
+}
